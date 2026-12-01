@@ -12,8 +12,8 @@ CAUSE="jenkins #${BUILD_NUMBER:-?} ${GIT_SHA:0:7} ${IMAGE##*/}"
 kubectl kustomize "k8s/overlays/${ENV_NAME}" \
   | sed -e "s|__IMAGE__|${IMAGE}|" \
         -e "s|__DEPLOY_ENV__|${ENV_NAME}|" \
-        -e "s|__FAIL_READINESS__|${FAIL_READINESS:-0}|" \
-        -e "s|__CHANGE_CAUSE__|${CAUSE}|" \
+        -e "s|\"\{0,1\}__FAIL_READINESS__\"\{0,1\}|\"${FAIL_READINESS:-0}\"|" \
+        -e "s|\"\{0,1\}__CHANGE_CAUSE__\"\{0,1\}|\"${CAUSE}\"|" \
   | kubectl apply -f -
 
 rollback() {
