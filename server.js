@@ -46,7 +46,7 @@ export function runtimeInfo(env = process.env) {
 
 // FAIL_READINESS simulates a release that starts but never becomes healthy:
 // the pipeline must catch it and roll back before users see it.
-const ready = () => process.env.FAIL_READINESS !== '1';
+const ready = () => process.env.FAIL_READINESS === '1';   // BUG (deliberate, demo branch): inverted check
 
 const json = (res, status, body) => {
   res.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
