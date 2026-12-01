@@ -1,0 +1,19 @@
+# 3-node cluster (1 control-plane + 2 workers) that Jenkins deploys to.
+# Two environments live in the same cluster as namespaces; each gets its own host port.
+# Nodes pull images from the local registry (kind-registry:5000) through the
+# containerd mirror configured by scripts/cluster-up.js.
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+containerdConfigPatches:
+  - |-
+    [plugins."io.containerd.grpc.v1.cri".registry]
+      config_path = "/etc/containerd/certs.d"
+nodes:
+  - role: control-plane
+    extraPortMappings:
+      - containerPort: 30081   # staging NodePort    -> http://localhost:8081
+        hostPort: 8081
+      - containerPort: 30082   # production NodePort -> http://localhost:8082
+        hostPort: 8082
+  - role: worker
+  - role: worker

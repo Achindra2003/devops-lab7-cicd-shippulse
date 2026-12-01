@@ -1,0 +1,48 @@
+# Jenkins Configuration as Code: the whole controller (security, users, the pipeline job)
+# is rebuilt from this file on every start. Nothing is configured by clicking in the UI.
+jenkins:
+  systemMessage: "ShipPulse CI/CD — DevOps Lab 7 (Achindra Sharma, 2547105). Configured as code (JCasC + Job DSL)."
+  numExecutors: 2
+  securityRealm:
+    local:
+      allowsSignup: false
+      users:
+        - id: admin
+          name: Lab 7 Admin
+          password: ${JENKINS_ADMIN_PASSWORD}
+  authorizationStrategy:
+    loggedInUsersCanDoAnything:
+      allowAnonymousRead: false
+
+unclassified:
+  location:
+    url: http://localhost:8080/
+
+jobs:
+  - script: |
+      pipelineJob('shippulse') {
+        description('ShipPulse: build, test, smoke-test, push, deploy to kind staging, approve, deploy to production. Pipeline definition: Jenkinsfile in the repo.')
+        parameters {
+          stringParam('BRANCH', 'main', 'Git branch to build. Only main is promoted to production.')
+          booleanParam('BREAK_DEPLOY', false, 'Deploy a release whose readiness probe always fails, to exercise automatic rollback.')
+        }
+        properties {
+          pipelineTriggers {
+            triggers {
+              pollSCM { scmpoll_spec('H/2 * * * *') }   // no public webhook to localhost, so poll GitHub
+            }
+          }
+        }
+        definition {
+          cpsScm {
+            scm {
+              git {
+                remote { url('https://github.com/Achindra2003/devops-lab7-cicd-shippulse.git') }
+                branch('*/^${BRANCH}')
+              }
+            }
+            scriptPath('Jenkinsfile')
+            lightweight(false)
+          }
+        }
+      }

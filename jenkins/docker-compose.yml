@@ -1,0 +1,28 @@
+# Local Jenkins controller for Lab 7. Start with `npm run jenkins:up` (creates jenkins/.env first).
+services:
+  jenkins:
+    build: .
+    image: shippulse-jenkins:lts
+    container_name: shippulse-jenkins
+    # shortcut: root so the pipeline can use the mounted Docker socket on Docker Desktop;
+    # a shared host would use a dedicated build agent instead of root on the controller.
+    user: root
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8080:8080"
+    environment:
+      JENKINS_ADMIN_PASSWORD: ${JENKINS_ADMIN_PASSWORD:?run npm run jenkins:up to generate jenkins/.env}
+      KUBECONFIG: /kube/config
+    volumes:
+      - jenkins_home:/var/jenkins_home
+      - ./casc:/var/jenkins_home/casc:ro
+      - ./.secrets/kubeconfig:/kube/config:ro
+      - /var/run/docker.sock:/var/run/docker.sock
+    networks: [kind]   # reach the kind API server, NodePorts and smoke-test containers by name
+
+volumes:
+  jenkins_home:
+
+networks:
+  kind:
+    external: true

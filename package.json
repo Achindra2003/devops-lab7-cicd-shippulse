@@ -1,0 +1,27 @@
+{
+  "name": "devops-lab7-cicd-shippulse",
+  "version": "1.0.0",
+  "description": "ShipPulse — CI/CD pipelines with Jenkins and GitHub Actions: automated build, test, smoke, push, staged deployment, approval and rollback",
+  "main": "server.js",
+  "type": "module",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test tests/app.test.js",
+    "lint": "node scripts/lint.js",
+    "k8s:validate": "kubectl kustomize k8s/overlays/staging | kubeconform -strict -summary -kubernetes-version 1.32.0 - && kubectl kustomize k8s/overlays/production | kubeconform -strict -summary -kubernetes-version 1.32.0 -",
+    "cluster:up": "node scripts/cluster-up.js",
+    "cluster:delete": "kind delete cluster --name shippulse && docker rm -f kind-registry",
+    "jenkins:up": "node scripts/jenkins-up.js",
+    "jenkins:down": "docker compose -f jenkins/docker-compose.yml down",
+    "k8s:status": "kubectl get deploy,pods,svc -n shippulse-staging -o wide && kubectl get deploy,pods,svc -n shippulse-production -o wide",
+    "validate:jenkins": "node scripts/validate-jenkins.js",
+    "validate:github": "node scripts/validate-github.js",
+    "compare:naive": "node scripts/compare-naive.js",
+    "evidence": "python scripts/capture-evidence.py",
+    "report:pdf": "python scripts/build-pdf.py"
+  },
+  "engines": { "node": ">=22" },
+  "keywords": ["devops", "ci-cd", "jenkins", "github-actions", "docker", "kubernetes", "kind", "render"],
+  "author": "Achindra Sharma <2547105>",
+  "license": "MIT"
+}

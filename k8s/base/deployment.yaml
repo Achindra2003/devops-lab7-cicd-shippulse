@@ -1,0 +1,66 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: shippulse
+  labels:
+    app: shippulse
+  annotations:
+    # Filled in by scripts/deploy.sh so `kubectl rollout history` shows which build each revision came from.
+    kubernetes.io/change-cause: "__CHANGE_CAUSE__"
+spec:
+  replicas: 2
+  revisionHistoryLimit: 10        # keep old ReplicaSets so `rollout undo` has something to go back to
+  minReadySeconds: 3
+  progressDeadlineSeconds: 45     # a rollout that makes no progress for 45 s is marked failed
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0           # old Pods keep serving until new ones are Ready
+  selector:
+    matchLabels:
+      app: shippulse
+  template:
+    metadata:
+      labels:
+        app: shippulse
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: app
+          image: __IMAGE__        # replaced by scripts/deploy.sh with the immutable commit-SHA tag
+          ports:
+            - name: http
+              containerPort: 3000
+          env:
+            - name: DEPLOY_ENV
+              value: __DEPLOY_ENV__
+            - name: FAIL_READINESS
+              value: "__FAIL_READINESS__"
+            - name: POD_NAME
+              valueFrom: { fieldRef: { fieldPath: metadata.name } }
+            - name: NODE_NAME
+              valueFrom: { fieldRef: { fieldPath: spec.nodeName } }
+          resources:
+            requests: { cpu: 50m, memory: 48Mi }
+            limits: { cpu: 250m, memory: 128Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          readinessProbe:
+            httpGet: { path: /readyz, port: http }
+            periodSeconds: 2
+            failureThreshold: 1
+          livenessProbe:
+            httpGet: { path: /healthz, port: http }
+            periodSeconds: 10
+            failureThreshold: 3
+          lifecycle:
+            preStop:
+              exec: { command: ["sleep", "3"] }
