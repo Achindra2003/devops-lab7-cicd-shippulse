@@ -30,7 +30,9 @@ pipeline {
       steps {
         script {
           env.GIT_SHA = sh(script: 'git rev-parse HEAD', returnStdout: true).trim()
-          env.IMAGE = "${env.REGISTRY}/shippulse:${env.GIT_SHA}"   // immutable tag: one commit = one image
+          // Immutable tag: commit + build number. A re-run of the same commit gets a new tag instead of
+          // silently overwriting the image that an older ReplicaSet (the rollback target) points to.
+          env.IMAGE = "${env.REGISTRY}/shippulse:${env.GIT_SHA.take(12)}-b${env.BUILD_NUMBER}"
           currentBuild.displayName = "#${env.BUILD_NUMBER} ${params.BRANCH} ${env.GIT_SHA.take(7)}"
         }
         sh 'git log -1 --format="%h %an: %s"'
