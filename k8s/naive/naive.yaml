@@ -1,0 +1,36 @@
+# The "naive pipeline" deploy target used by scripts/compare-naive.js.
+# What is missing on purpose: readiness probe, maxUnavailable 0, immutable image tag.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: shippulse-naive
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: shippulse
+  namespace: shippulse-naive
+spec:
+  replicas: 2
+  selector:
+    matchLabels: { app: shippulse }
+  template:
+    metadata:
+      labels: { app: shippulse }
+    spec:
+      containers:
+        - name: app
+          image: __IMAGE__
+          ports:
+            - containerPort: 3000
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: shippulse
+  namespace: shippulse-naive
+spec:
+  selector: { app: shippulse }
+  ports:
+    - port: 80
+      targetPort: 3000

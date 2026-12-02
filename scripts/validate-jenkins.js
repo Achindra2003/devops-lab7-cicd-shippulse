@@ -7,9 +7,6 @@
 import * as L from './lib.js';
 
 const REGISTRY = 'http://localhost:5001';
-const tagExists = async (tag) => (await fetch(`${REGISTRY}/v2/shippulse/manifests/${tag}`, {
-  headers: { Accept: 'application/vnd.docker.distribution.manifest.v2+json, application/vnd.oci.image.manifest.v1+json' },
-})).status === 200;
 const registryTags = async () => (await L.getJson(`${REGISTRY}/v2/shippulse/tags/list`))?.tags || [];
 
 // Hit a URL continuously while a deploy runs; any non-200 is user-visible downtime.
@@ -52,7 +49,7 @@ const earliestEnd = Math.min(...gates.map((g) => stA[g].startMs + stA[g].duratio
 L.check(`Build #${a}: 4 quality gates passed and ran in parallel`, gateOk && latestStart < earliestEnd,
   gates.map((g) => `${g} ${stA[g]?.durationMs} ms`).join(', '));
 const tagA = `${main.slice(0, 12)}-b${a}`;
-L.check('Image pushed to the registry with an immutable commit+build tag', await tagExists(tagA), `shippulse:${tagA}`);
+L.check('Image pushed to the registry with an immutable commit+build tag', (await registryTags()).includes(tagA), `shippulse:${tagA}`);
 const stagingA = await L.version(L.STAGING);
 L.check('Staging serves the new build (verified via /version, not kubectl)',
   stagingA?.commit === main && stagingA?.buildNumber === String(a) && stagingA?.builtBy === 'jenkins',
@@ -129,7 +126,10 @@ L.check('Staging is back on the previous good build', stagingD?.buildNumber === 
 L.check('Users saw zero failed requests during the bad deploy and rollback',
   pollD.failed === 0 && pollD.ok > 50,
   `${pollD.ok} OK / ${pollD.failed} failed over ${((Date.now() - t0) / 1000).toFixed(0)} s; builds seen: ${[...pollD.commits].join(', ')}`);
-const notReady = L.sh('kubectl -n shippulse-staging get pods -l app=shippulse -o jsonpath="{range .items[*]}{.spec.containers[0].env[1].value}{\\" \\"}{end}"');
+// The broken Pod is deleted by the undo but terminates gracefully (preStop), so wait for it to go.
+const failFlags = () => L.sh('kubectl -n shippulse-staging get pods -l app=shippulse -o jsonpath="{range .items[*]}{.spec.containers[0].env[1].value}{\\" \\"}{end}"');
+let notReady = failFlags();
+for (let i = 0; i < 20 && notReady.includes('1'); i++) { await L.sleep(2000); notReady = failFlags(); }
 L.check('No broken (FAIL_READINESS=1) Pods remain after the rollback', !notReady.includes('1'), `FAIL_READINESS per Pod: ${notReady}`);
 
 L.summary();

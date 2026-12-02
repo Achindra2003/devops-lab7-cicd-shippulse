@@ -1,11 +1,22 @@
 // Shared helpers for the validation suites: PASS/FAIL checks, shell, HTTP, Jenkins REST client.
 import { execSync } from 'node:child_process';
 import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 export const sh = (cmd, opts = {}) => execSync(cmd, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], ...opts }).trim();
 export const trySh = (cmd) => { try { return sh(cmd); } catch (e) { return null; } };
 export const short = (sha) => (sha || '').slice(0, 7);
+
+// Pin every kubectl call (ours and child scripts like deploy.sh) to the shippulse cluster, whatever the
+// current kubectl context is — another kind cluster created on the same machine switches it silently.
+if (!process.env.SHIPPULSE_KUBECONFIG_PINNED) {
+  const file = path.join(os.tmpdir(), 'shippulse-kubeconfig');
+  fs.writeFileSync(file, execSync('kind get kubeconfig --name shippulse', { encoding: 'utf8' }));
+  process.env.KUBECONFIG = file;
+  process.env.SHIPPULSE_KUBECONFIG_PINNED = '1';
+}
 
 // ---------- check collector ----------
 const results = [];
